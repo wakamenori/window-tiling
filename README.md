@@ -24,17 +24,27 @@ To reopen the app's settings window, open **Window Tiling** from Finder or Spotl
 
 | Shortcut | Action |
 | --- | --- |
-| `Control+Option+Return` | Maximize the focused window. |
-| `Control+Option+Left Arrow` | Snap the focused window left and show candidates for the right half. |
-| `Control+Option+Right Arrow` | Snap the focused window right and show candidates for the left half. |
+| `Control+Option+Return` or `Control+Option+K` | Maximize the focused window. |
+| `Control+Option+Left Arrow` or `Control+Option+H` | Snap the focused window left and show candidates for the right half. |
+| `Control+Option+Right Arrow` or `Control+Option+L` | Snap the focused window right and show candidates for the left half. |
 
-In the picker, use the arrow keys to select a window and press `Return` to place it. You can also click a window to place it. For quicker selection, hold `Control` and press `N` to move down or `P` to move up. Once the selection moves, release `Control` to place the selected window.
+In the picker, use the arrow keys to select a window and press `Return` to place it. You can also click a window to place it. For quicker selection, hold `Control` and press `N` or `J` to move down, or `P` or `K` to move up. The selection wraps from the last window to the first and back. You can keep `Option` held too, so after `Control+Option+H` you can press `J` or `K` without letting go. While the picker is open, `Control+Option+K` moves the selection up instead of maximizing. Once the selection moves, release `Control` to place the selected window.
 
 Press `Esc`, `Control+Esc`, or `Control+G` to close the picker. The first window stays in place.
 
 ## Start at login
 
-In **System Settings → General**, open **Login Items** or **Login Items & Extensions**, depending on your macOS version. Add `~/Applications/Window Tiling.app` to **Open at Login**.
+Open the settings window and select **ログイン時に起動**. If macOS asks for approval, allow **Window Tiling** in **System Settings → General → Login Items**.
+
+## Troubleshooting
+
+The settings window lists every shortcut. If another app already uses one of them, the window marks that shortcut with ⚠.
+
+Window Tiling logs every placement to the macOS system log, so you can look back at a problem without reproducing it. Each entry shows the app, the display, and the window frame before the move, the frame it requested, and the frame macOS applied. macOS deletes old entries on its own, usually after a few days to a few weeks.
+
+```sh
+log show --last 1d --predicate 'subsystem == "com.wakamenori.window-tiling"'
+```
 
 ## Run tests
 

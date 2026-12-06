@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import ApplicationServices
 import OSLog
 
@@ -6,8 +7,14 @@ import OSLog
 @MainActor
 final class App: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "com.wakamenori.window-tiling", category: "placement")
-    private lazy var shortcuts = Shortcuts { [weak self] placement in self?.place(placement) }
-    private lazy var settings = Settings { [weak self] in self?.refreshStatus() }
+    private lazy var shortcuts = Shortcuts { [weak self] placement, code in
+        if code == kVK_ANSI_K, let panel = self?.picker?.panel {
+            panel.moveSelection(by: -1)
+        } else {
+            self?.place(placement)
+        }
+    }
+    private let settings = Settings()
     private var picker: OpenPicker?
     private let thumbnails = Thumbnails()
 
@@ -45,11 +52,11 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func refreshStatus() {
         shortcuts.register()
-        settings.refresh(shortcuts: shortcuts.statusText)
+        settings.refresh(shortcuts: shortcuts.rows)
     }
 
     private func showSettings() {
-        settings.refresh(shortcuts: shortcuts.statusText)
+        settings.refresh(shortcuts: shortcuts.rows)
         settings.show()
     }
 
@@ -72,11 +79,8 @@ final class App: NSObject, NSApplicationDelegate {
             }
 
             let target = placement.side?.frame(in: display.workArea) ?? display.workArea
-            if Settings.logsGeometry {
-                logger.notice("App \(window.bundleID, privacy: .public) screen \(String(describing: display.bounds), privacy: .public) work area \(String(describing: display.workArea), privacy: .public) before \(String(describing: original), privacy: .public) requested \(String(describing: target), privacy: .public)")
-            }
-            let verb = placement == .maximize ? "最大化" : "配置"
-            guard try apply(target, to: window, from: original, verb: verb), !keepsPicker,
+            logger.notice("App \(window.bundleID, privacy: .public) screen \(String(describing: display.bounds), privacy: .public) work area \(String(describing: display.workArea), privacy: .public) before \(String(describing: original), privacy: .public) requested \(String(describing: target), privacy: .public)")
+            guard try apply(target, to: window, from: original), !keepsPicker,
                   let side = placement.side else { return }
             pickWindow(excluding: window, display: display, side: side.opposite)
         } catch {
@@ -96,7 +100,7 @@ final class App: NSObject, NSApplicationDelegate {
             self.picker = nil
             guard let window = candidate?.window else { return }
             do {
-                _ = try self.apply(target, to: window, from: window.frame(), verb: "配置")
+                _ = try self.apply(target, to: window, from: window.frame())
                 window.raise()
             } catch {
                 self.recordError(error)
@@ -104,40 +108,23 @@ final class App: NSObject, NSApplicationDelegate {
         }
         picker = OpenPicker(panel: panel, source: tiled, side: side)
         panel.makeKeyAndOrderFront(nil)
+        panel.invalidateShadow()
     }
 
-    private func apply(_ target: CGRect, to window: ManagedWindow, from original: CGRect, verb: String) throws -> Bool {
+    private func apply(_ target: CGRect, to window: ManagedWindow, from original: CGRect) throws -> Bool {
         let actual = try window.setFrame(target, from: original)
-        if Settings.logsGeometry {
-            logger.notice("Applied \(String(describing: actual), privacy: .public)")
-        }
         let placed = actual.matchesWindowFrame(target)
-        settings.record(placed ? "最後の操作　\(verb)しました。" : "最後の操作　要求した位置・サイズと、適用後の位置・サイズが異なります。")
+        logger.notice("Applied \(String(describing: actual), privacy: .public) matches \(placed, privacy: .public)")
         return placed
     }
 
     private func recordError(_ error: Error) {
-        let message = switch error {
-        case WindowError.accessibilityRequired:
-            "アクセシビリティの許可が必要です。"
-        case WindowError.noFocusedWindow:
-            "操作できる前面ウィンドウがありません。"
-        case WindowError.unsupportedWindow:
-            "このウィンドウは位置またはサイズを変更できません。"
-        case WindowError.noDisplay:
-            "ディスプレイ情報を取得できませんでした。"
-        default:
-            "ウィンドウの位置・サイズを変更できませんでした。"
+        let detail = if case let WindowError.accessibility(name, code) = error {
+            "\(name) AXError \(code.rawValue)"
+        } else {
+            String(describing: error)
         }
-        settings.record(message)
-        if Settings.logsGeometry {
-            let detail = if case let WindowError.accessibility(name, code) = error {
-                "\(name) AXError \(code.rawValue)"
-            } else {
-                String(describing: error)
-            }
-            logger.notice("Placement failed: \(detail, privacy: .public)")
-        }
+        logger.error("Placement failed: \(detail, privacy: .public)")
     }
 }
 
