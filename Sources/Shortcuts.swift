@@ -1,7 +1,8 @@
 import Carbon
 
 enum Placement: UInt32, CaseIterable {
-    case maximize = 1, left, right
+    case maximize = 1
+    case left, right
 
     var keys: [(code: Int, label: String)] {
         switch self {
@@ -35,7 +36,7 @@ final class Shortcuts {
         case failed(OSStatus)
     }
 
-    private static let signature: OSType = 0x5754494C
+    private static let signature: OSType = 0x5754_494C
     private let onPlacement: (Placement, Int) -> Void
     private struct Key: Hashable {
         let placement: Placement
@@ -89,34 +90,40 @@ final class Shortcuts {
                 switch registrations[key] {
                 case .registered: return nil
                 case .failed(OSStatus(eventHotKeyExistsErr)): return "\(name) は他のアプリが使用中"
-                case let .failed(status): return "\(name) を登録できません（\(status)）"
+                case .failed(let status): return "\(name) を登録できません（\(status)）"
                 case nil: return "\(name) は未登録"
                 }
             }
-            return Row(keys: "⌃⌥ " + placement.keys.map(\.label).joined(separator: " / "),
-                       action: placement.action,
-                       problem: problems.isEmpty ? nil : problems.joined(separator: "、"))
+            return Row(
+                keys: "⌃⌥ " + placement.keys.map(\.label).joined(separator: " / "),
+                action: placement.action,
+                problem: problems.isEmpty ? nil : problems.joined(separator: "、"))
         }
     }
 
     func register() {
         if handler == nil {
             var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-            let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
-                guard let context, let event else { return OSStatus(eventNotHandledErr) }
-                return MainActor.assumeIsolated {
-                    var key = EventHotKeyID()
-                    let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
-                                                   EventParamType(typeEventHotKeyID), nil,
-                                                   MemoryLayout<EventHotKeyID>.size, nil, &key)
-                    guard status == noErr, key.signature == Shortcuts.signature,
-                          let shortcut = Key(id: key.id) else {
-                        return OSStatus(eventNotHandledErr)
+            let status = InstallEventHandler(
+                GetApplicationEventTarget(),
+                { _, event, context in
+                    guard let context, let event else { return OSStatus(eventNotHandledErr) }
+                    return MainActor.assumeIsolated {
+                        var key = EventHotKeyID()
+                        let status = GetEventParameter(
+                            event, EventParamName(kEventParamDirectObject),
+                            EventParamType(typeEventHotKeyID), nil,
+                            MemoryLayout<EventHotKeyID>.size, nil, &key)
+                        guard status == noErr, key.signature == Shortcuts.signature,
+                            let shortcut = Key(id: key.id)
+                        else {
+                            return OSStatus(eventNotHandledErr)
+                        }
+                        Unmanaged<Shortcuts>.fromOpaque(context).takeUnretainedValue().onPlacement(
+                            shortcut.placement, shortcut.code)
+                        return noErr
                     }
-                    Unmanaged<Shortcuts>.fromOpaque(context).takeUnretainedValue().onPlacement(shortcut.placement, shortcut.code)
-                    return noErr
-                }
-            }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
+                }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
             if status != noErr {
                 for key in Key.all { registrations[key] = .failed(status) }
                 return
@@ -141,7 +148,7 @@ final class Shortcuts {
 
     func unregister() {
         for registration in registrations.values {
-            if case let .registered(reference) = registration { UnregisterEventHotKey(reference) }
+            if case .registered(let reference) = registration { UnregisterEventHotKey(reference) }
         }
         registrations.removeAll()
         if let handler { RemoveEventHandler(handler) }

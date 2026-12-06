@@ -23,10 +23,12 @@ struct Display: Equatable {
 
     init(bounds: CGRect, workArea: CGRect, desktopTop: CGFloat) {
         self.desktopTop = desktopTop
-        self.bounds = CGRect(x: bounds.minX, y: desktopTop - bounds.maxY,
-                             width: bounds.width, height: bounds.height)
-        self.workArea = CGRect(x: workArea.minX, y: desktopTop - workArea.maxY,
-                               width: workArea.width, height: workArea.height)
+        self.bounds = CGRect(
+            x: bounds.minX, y: desktopTop - bounds.maxY,
+            width: bounds.width, height: bounds.height)
+        self.workArea = CGRect(
+            x: workArea.minX, y: desktopTop - workArea.maxY,
+            width: workArea.width, height: workArea.height)
     }
 
     func appKitFrame(for frame: CGRect) -> CGRect {

@@ -1,6 +1,6 @@
 import AppKit
-import Carbon
 import ApplicationServices
+import Carbon
 import OSLog
 
 @main
@@ -79,9 +79,12 @@ final class App: NSObject, NSApplicationDelegate {
             }
 
             let target = placement.side?.frame(in: display.workArea) ?? display.workArea
-            logger.notice("App \(window.bundleID, privacy: .public) screen \(String(describing: display.bounds), privacy: .public) work area \(String(describing: display.workArea), privacy: .public) before \(String(describing: original), privacy: .public) requested \(String(describing: target), privacy: .public)")
+            logger.notice(
+                "App \(window.bundleID, privacy: .public) screen \(String(describing: display.bounds), privacy: .public) work area \(String(describing: display.workArea), privacy: .public) before \(String(describing: original), privacy: .public) requested \(String(describing: target), privacy: .public)"
+            )
             guard try apply(target, to: window, from: original), !keepsPicker,
-                  let side = placement.side else { return }
+                let side = placement.side
+            else { return }
             pickWindow(excluding: window, display: display, side: side.opposite)
         } catch {
             open?.panel.dismiss()
@@ -119,11 +122,12 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func recordError(_ error: Error) {
-        let detail = if case let WindowError.accessibility(name, code) = error {
-            "\(name) AXError \(code.rawValue)"
-        } else {
-            String(describing: error)
-        }
+        let detail =
+            if case WindowError.accessibility(let name, let code) = error {
+                "\(name) AXError \(code.rawValue)"
+            } else {
+                String(describing: error)
+            }
         logger.error("Placement failed: \(detail, privacy: .public)")
     }
 }

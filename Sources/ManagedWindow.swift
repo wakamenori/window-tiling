@@ -18,7 +18,8 @@ struct ManagedWindow {
     static func focused() throws -> ManagedWindow {
         guard AXIsProcessTrusted() else { throw WindowError.accessibilityRequired }
         guard let app = NSWorkspace.shared.frontmostApplication,
-              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        else {
             throw WindowError.noFocusedWindow
         }
 
@@ -37,7 +38,8 @@ struct ManagedWindow {
         AXUIElementSetMessagingTimeout(application, 0.15)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &value) == .success,
-              let elements = value as? [AXUIElement] else { return [] }
+            let elements = value as? [AXUIElement]
+        else { return [] }
         return elements.compactMap { try? ManagedWindow(app: app, element: $0) }
     }
 
@@ -45,8 +47,9 @@ struct ManagedWindow {
         self.app = app
         self.element = element
         guard attribute(kAXRoleAttribute) as? String == kAXWindowRole,
-              attribute(kAXMinimizedAttribute) as? Bool != true,
-              attribute("AXFullScreen") as? Bool != true else {
+            attribute(kAXMinimizedAttribute) as? Bool != true,
+            attribute("AXFullScreen") as? Bool != true
+        else {
             throw WindowError.unsupportedWindow
         }
         try checkResizable()
@@ -75,7 +78,8 @@ struct ManagedWindow {
         var position = target.origin
         var size = target.size
         guard let positionValue = AXValueCreate(.cgPoint, &position),
-              let sizeValue = AXValueCreate(.cgSize, &size) else {
+            let sizeValue = AXValueCreate(.cgSize, &size)
+        else {
             throw WindowError.unsupportedWindow
         }
 
@@ -83,7 +87,8 @@ struct ManagedWindow {
         let application = AXUIElementCreateApplication(app.processIdentifier)
         let enhancedUI = "AXEnhancedUserInterface" as CFString
         var value: CFTypeRef?
-        let wasEnhanced = AXUIElementCopyAttributeValue(application, enhancedUI, &value) == .success
+        let wasEnhanced =
+            AXUIElementCopyAttributeValue(application, enhancedUI, &value) == .success
             && (value as? Bool == true)
         if wasEnhanced {
             AXUIElementSetAttributeValue(application, enhancedUI, kCFBooleanFalse)
@@ -126,7 +131,8 @@ struct ManagedWindow {
         let result = AXUIElementCopyAttributeValue(element, name as CFString, &value)
         guard result == .success else { throw WindowError.accessibility(name, result) }
         guard let value, CFGetTypeID(value) == AXValueGetTypeID(),
-              AXValueGetValue(value as! AXValue, type, output) else {
+            AXValueGetValue(value as! AXValue, type, output)
+        else {
             throw WindowError.unsupportedWindow
         }
     }

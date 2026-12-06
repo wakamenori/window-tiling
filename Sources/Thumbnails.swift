@@ -11,9 +11,11 @@ final class Thumbnails {
         let current = generation
         images = images.filter { ids.contains($0.key) }
         Task { [weak self] in
-            guard let content = try? await SCShareableContent.excludingDesktopWindows(
-                true, onScreenWindowsOnly: true
-            ), self?.generation == current else { return }
+            guard
+                let content = try? await SCShareableContent.excludingDesktopWindows(
+                    true, onScreenWindowsOnly: true
+                ), self?.generation == current
+            else { return }
             for window in content.windows where ids.contains(window.windowID) {
                 Task { [weak self] in
                     guard let image = await Self.capture(window), let self, self.generation == current else { return }

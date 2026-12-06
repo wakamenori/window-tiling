@@ -25,7 +25,8 @@ enum GeometryTests {
         precondition(portrait.appKitFrame(for: right) == CGRect(x: -401, y: 982, width: 400, height: 1256))
 
         let spanningWindow = CGRect(x: -300, y: -400, width: 800, height: 600)
-        precondition(Display.containingMostOf(spanningWindow, among: [primary, portrait])?.workArea == portrait.workArea)
+        precondition(
+            Display.containingMostOf(spanningWindow, among: [primary, portrait])?.workArea == portrait.workArea)
         let offscreenWindow = CGRect(x: 1600, y: 0, width: 300, height: 200)
         precondition(Display.containingMostOf(offscreenWindow, among: [primary, portrait]) == nil)
         precondition(!primary.workArea.matchesWindowFrame(primary.workArea.insetBy(dx: 0, dy: 2)))

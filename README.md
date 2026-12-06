@@ -48,6 +48,10 @@ log show --last 1d --predicate 'subsystem == "com.wakamenori.window-tiling"'
 
 ## Run tests
 
+Run strict Swift lint, compile the app, and run the geometry tests.
+
 ```sh
 ./scripts/build --test
 ```
+
+Format every Swift file with `xcrun swift-format format -i -r .`.
