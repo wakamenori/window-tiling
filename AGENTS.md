@@ -5,7 +5,8 @@ A macOS background app with no menu bar or Dock icon. Swift 6 sources in `Source
 ## Build and run
 
 - `./scripts/build` builds, signs, and installs `~/Applications/Window Tiling.app`. It does not restart a running copy: quit the app first, then reopen it after the build, or the old binary keeps running.
-- `./scripts/build --test` runs the geometry tests.
+- `./scripts/build --test` runs strict Swift lint, type-checks the app, and runs the geometry tests.
+- Format the app and tests with `xcrun swift-format format -i -r Sources Tests`.
 - Opening the app while it runs shows the settings window. That is the only way to reach it.
 
 ## Investigating placement problems

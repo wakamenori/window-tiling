@@ -2,14 +2,15 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-app_name='Window Tiling'
-bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Info.plist)
-certificate='Window Tiling Local Code Signing'
-destination="$HOME/Applications/$app_name.app"
+app_flags=(-swift-version 6 -warnings-as-errors -target "$(uname -m)-apple-macos14.0")
 
 case "${1-}" in
     '') ;;
     --test)
+        echo 'Linting Swift files'
+        xcrun swift-format lint --strict -r .
+        echo 'Type-checking the app'
+        swiftc -typecheck "${app_flags[@]}" Sources/*.swift
         test_dir=$(mktemp -d)
         trap 'rm -rf "$test_dir"' EXIT
         swiftc -swift-version 6 -warnings-as-errors Sources/Geometry.swift Tests/GeometryTests.swift -o "$test_dir/test"
@@ -21,6 +22,11 @@ case "${1-}" in
         exit 2
         ;;
 esac
+
+app_name='Window Tiling'
+bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Info.plist)
+certificate='Window Tiling Local Code Signing'
+destination="$HOME/Applications/$app_name.app"
 
 mkdir -p "$(dirname "$destination")"
 stage=$(mktemp -d "$(dirname "$destination")/.window-tiling.XXXXXX")
@@ -78,7 +84,7 @@ fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
-swiftc -swift-version 6 -warnings-as-errors -O -target "$(uname -m)-apple-macos14.0" \
+swiftc "${app_flags[@]}" -O \
     Sources/*.swift -o "$app/Contents/MacOS/WindowTiling"
 codesign --force --timestamp=none --sign "$identity" "$app"
 codesign --verify --strict "$app"
