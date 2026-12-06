@@ -70,18 +70,37 @@ struct ManagedWindow {
         return CGRect(origin: position, size: size)
     }
 
-    func setFrame(_ frame: CGRect) throws {
-        var position = frame.origin
-        var size = frame.size
+    func setFrame(_ target: CGRect, from original: CGRect) throws -> CGRect {
+        guard !original.matchesWindowFrame(target) else { return original }
+        var position = target.origin
+        var size = target.size
         guard let positionValue = AXValueCreate(.cgPoint, &position),
               let sizeValue = AXValueCreate(.cgSize, &size) else {
             throw WindowError.unsupportedWindow
         }
 
-        // Some apps constrain a resize to the space at the current origin.
-        try write(kAXPositionAttribute, value: positionValue)
-        try write(kAXSizeAttribute, value: sizeValue)
-        try write(kAXPositionAttribute, value: positionValue)
+        // With enhanced UI on, some apps such as Electron apps revert a resize when the next move arrives.
+        let application = AXUIElementCreateApplication(app.processIdentifier)
+        let enhancedUI = "AXEnhancedUserInterface" as CFString
+        var value: CFTypeRef?
+        let wasEnhanced = AXUIElementCopyAttributeValue(application, enhancedUI, &value) == .success
+            && (value as? Bool == true)
+        if wasEnhanced {
+            AXUIElementSetAttributeValue(application, enhancedUI, kCFBooleanFalse)
+        }
+        defer {
+            if wasEnhanced {
+                AXUIElementSetAttributeValue(application, enhancedUI, kCFBooleanTrue)
+            }
+        }
+
+        // Grow after moving and shrink before moving, so the window never overflows the screen edge.
+        let grows = target.width > original.width || target.height > original.height
+        let moves = original.origin != target.origin
+        if moves && grows { write(kAXPositionAttribute, value: positionValue) }
+        if original.size != target.size { write(kAXSizeAttribute, value: sizeValue) }
+        if moves && !grows { write(kAXPositionAttribute, value: positionValue) }
+        return try frame()
     }
 
     private func checkResizable() throws {
@@ -112,8 +131,8 @@ struct ManagedWindow {
         }
     }
 
-    private func write(_ name: String, value: AXValue) throws {
-        let result = AXUIElementSetAttributeValue(element, name as CFString, value)
-        guard result == .success else { throw WindowError.accessibility(name, result) }
+    // Some apps such as Dia apply a write but still report an error, so callers judge success by reading the frame back.
+    private func write(_ name: String, value: AXValue) {
+        AXUIElementSetAttributeValue(element, name as CFString, value)
     }
 }

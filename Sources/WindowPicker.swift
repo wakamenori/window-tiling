@@ -1,22 +1,22 @@
 import AppKit
 import Carbon
-import ScreenCaptureKit
 
 @MainActor
 final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
     private let candidates: [WindowCandidate]
     private let table = NSTableView()
-    private var previews: [CGWindowID: NSImage] = [:]
-    private var previewTask: Task<Void, Never>?
+    private let thumbnails: Thumbnails
+    private let canCapture = ScreenCapturePermission.isGranted
     private var onFinish: ((WindowCandidate?) -> Void)?
     private var confirmOnControlRelease = false
 
     override var canBecomeKey: Bool { true }
 
-    init(candidates: [WindowCandidate], area: CGRect, onFinish: @escaping (WindowCandidate?) -> Void) {
+    init(candidates: [WindowCandidate], area: CGRect, thumbnails: Thumbnails,
+         onFinish: @escaping (WindowCandidate?) -> Void) {
         self.candidates = candidates
+        self.thumbnails = thumbnails
         self.onFinish = onFinish
-        let canCapture = ScreenCapturePermission.isGranted
         let width = min(510, area.width - 24)
         let height = min(area.height - 24, CGFloat(candidates.count) * 78 + (canCapture ? 103 : 133))
         let frame = CGRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height)
@@ -24,7 +24,7 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
                    backing: .buffered, defer: false)
         title = "反対側に置くウィンドウ"
         setAccessibilityLabel(title)
-        animationBehavior = .utilityWindow
+        animationBehavior = .none
         isFloatingPanel = true
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = false
@@ -83,7 +83,12 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
         table.reloadData()
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         initialFirstResponder = table
-        if canCapture { loadPreviews() }
+        if canCapture {
+            thumbnails.refresh(candidates.map(\.id)) { [weak self] id in
+                guard let self, let row = self.candidates.firstIndex(where: { $0.id == id }) else { return }
+                self.table.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0))
+            }
+        }
     }
 
     override func sendEvent(_ event: NSEvent) {
@@ -112,7 +117,7 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
             case kVK_Escape:
                 dismiss()
                 return
-            case kVK_Return, kVK_ANSI_KeypadEnter:
+            case kVK_Return where modifiers.isEmpty, kVK_ANSI_KeypadEnter where modifiers.isEmpty:
                 confirmSelection()
                 return
             default:
@@ -147,9 +152,16 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let candidate = candidates[row]
-        let preview = NSImageView(image: previews[candidate.id] ?? candidate.window.app.icon ?? NSImage())
+        let thumbnail = thumbnails.images[candidate.id]
+        let preview = NSImageView()
+        preview.image = thumbnail ?? (canCapture ? nil : candidate.window.app.icon)
         preview.imageScaling = .scaleProportionallyDown
-        preview.setAccessibilityLabel(previews[candidate.id] == nil ? candidate.appName : "ウィンドウのプレビュー")
+        preview.setAccessibilityLabel(thumbnail == nil ? candidate.appName : "ウィンドウのプレビュー")
+        if preview.image == nil {
+            preview.wantsLayer = true
+            preview.layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
+            preview.layer?.cornerRadius = 4
+        }
         let title = NSTextField(labelWithString: candidate.title)
         title.lineBreakMode = .byTruncatingTail
         title.font = .systemFont(ofSize: 13, weight: .medium)
@@ -193,37 +205,8 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
     private func finish(_ candidate: WindowCandidate?) {
         guard let completion = onFinish else { return }
         onFinish = nil
-        previewTask?.cancel()
-        previewTask = nil
-        previews.removeAll()
+        thumbnails.cancel()
         orderOut(nil)
         completion(candidate)
-    }
-
-    private func loadPreviews() {
-        let ids = candidates.map(\.id)
-        previewTask = Task { [weak self] in
-            guard let content = try? await SCShareableContent.excludingDesktopWindows(
-                true, onScreenWindowsOnly: true
-            ) else { return }
-            let windows = Dictionary(content.windows.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
-            for (row, id) in ids.enumerated() {
-                guard !Task.isCancelled else { return }
-                guard let window = windows[id] else { continue }
-                let filter = SCContentFilter(desktopIndependentWindow: window)
-                let frame = filter.contentRect
-                guard frame.width > 0, frame.height > 0 else { continue }
-                let scale = min(300 / frame.width, 188 / frame.height, 1)
-                let config = SCStreamConfiguration()
-                config.width = max(1, Int((frame.width * scale).rounded()))
-                config.height = max(1, Int((frame.height * scale).rounded()))
-                config.ignoreShadowsSingleWindow = true
-                config.showsCursor = false
-                guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config),
-                      !Task.isCancelled, let self else { continue }
-                previews[id] = NSImage(cgImage: image, size: .zero)
-                table.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0))
-            }
-        }
     }
 }

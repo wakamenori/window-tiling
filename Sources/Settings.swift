@@ -41,7 +41,7 @@ final class Settings: NSObject {
                                       action: #selector(openAccessibility))
             let retry = NSButton(title: "状態を更新", target: self, action: #selector(retryShortcuts))
             let capture = NSButton(title: "画面収録設定を開く", target: self, action: #selector(openScreenCapture))
-            let diagnostics = NSButton(checkboxWithTitle: "最大化の座標をコンソールに記録", target: self,
+            let diagnostics = NSButton(checkboxWithTitle: "ウィンドウ配置の座標をログに記録", target: self,
                                        action: #selector(toggleDiagnostics(_:)))
             diagnostics.state = Self.logsGeometry ? .on : .off
             let quit = NSButton(title: "Window Tilingを終了", target: NSApp, action: #selector(NSApplication.terminate(_:)))

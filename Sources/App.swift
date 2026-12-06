@@ -5,11 +5,11 @@ import OSLog
 @main
 @MainActor
 final class App: NSObject, NSApplicationDelegate {
-    private let logger = Logger(subsystem: "com.wakamenori.window-tiling", category: "maximize")
+    private let logger = Logger(subsystem: "com.wakamenori.window-tiling", category: "placement")
     private lazy var shortcuts = Shortcuts { [weak self] placement in self?.place(placement) }
     private lazy var settings = Settings { [weak self] in self?.refreshStatus() }
-    private var picker: WindowPicker?
-    private var pendingReadback: DispatchWorkItem?
+    private var picker: OpenPicker?
+    private let thumbnails = Thumbnails()
 
     static func main() {
         let app = NSApplication.shared
@@ -30,7 +30,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        picker?.dismiss()
+        picker?.panel.dismiss()
         showSettings()
         return false
     }
@@ -40,7 +40,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
-        picker?.dismiss()
+        picker?.panel.dismiss()
     }
 
     private func refreshStatus() {
@@ -60,11 +60,11 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func place(_ placement: Placement) {
-        picker?.dismiss()
-        pendingReadback?.cancel()
-        pendingReadback = nil
+        let open = picker
         do {
-            let window = try ManagedWindow.focused()
+            let window = try (placement == .maximize ? open?.source : nil) ?? ManagedWindow.focused()
+            let keepsPicker = open.map { $0.source.isSame(as: window) && $0.side == placement.side?.opposite } ?? false
+            if !keepsPicker { open?.panel.dismiss() }
             let original = try window.frame()
             let displays = self.displays
             guard let display = Display.containingMostOf(original, among: displays) ?? displays.first else {
@@ -75,71 +75,45 @@ final class App: NSObject, NSApplicationDelegate {
             if Settings.logsGeometry {
                 logger.notice("App \(window.bundleID, privacy: .public) screen \(String(describing: display.bounds), privacy: .public) work area \(String(describing: display.workArea), privacy: .public) before \(String(describing: original), privacy: .public) requested \(String(describing: target), privacy: .public)")
             }
-            if !original.matchesWindowFrame(target) { try window.setFrame(target) }
-            readBack(window, target: target, verb: placement == .maximize ? "最大化" : "配置") { [weak self] in
-                guard let side = placement.side else { return }
-                self?.pickWindow(excluding: window, display: display, side: side.opposite)
-            }
+            let verb = placement == .maximize ? "最大化" : "配置"
+            guard try apply(target, to: window, from: original, verb: verb), !keepsPicker,
+                  let side = placement.side else { return }
+            pickWindow(excluding: window, display: display, side: side.opposite)
         } catch {
+            open?.panel.dismiss()
             recordError(error)
         }
     }
 
     private func pickWindow(excluding tiled: ManagedWindow, display: Display, side: Side) {
-        // Leave the shortcut's original window in control if focus changed during the readback.
-        guard let focused = try? ManagedWindow.focused(), focused.isSame(as: tiled),
-              displays.contains(display) else { return }
         let target = side.frame(in: display.workArea)
         let area = display.appKitFrame(for: target)
         guard area.width >= 265, area.height >= 180 else { return }
         let candidates = WindowCandidate.onScreen(excluding: tiled)
         guard !candidates.isEmpty else { return }
-        let panel = WindowPicker(candidates: candidates, area: area) { [weak self] candidate in
+        let panel = WindowPicker(candidates: candidates, area: area, thumbnails: thumbnails) { [weak self] candidate in
             guard let self else { return }
             self.picker = nil
-            guard let candidate,
-                  self.displays.contains(display) else { return }
+            guard let window = candidate?.window else { return }
             do {
-                try candidate.window.setFrame(target)
-                candidate.window.raise()
-                self.readBack(candidate.window, target: target, verb: "配置")
+                _ = try self.apply(target, to: window, from: window.frame(), verb: "配置")
+                window.raise()
             } catch {
                 self.recordError(error)
             }
         }
-        picker = panel
+        picker = OpenPicker(panel: panel, source: tiled, side: side)
         panel.makeKeyAndOrderFront(nil)
     }
 
-    private func readBack(_ window: ManagedWindow, target: CGRect, verb: String, onPlaced: (() -> Void)? = nil) {
-        if let actual = try? window.frame(), actual.matchesWindowFrame(target) {
-            finishPlacement(actual, target: target, verb: verb, onPlaced: onPlaced)
-            return
-        }
-        // Some apps report the old frame briefly while resizing.
-        let readback = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.pendingReadback = nil
-            do {
-                self.finishPlacement(try window.frame(), target: target, verb: verb, onPlaced: onPlaced)
-            } catch {
-                self.recordError(error)
-            }
-        }
-        pendingReadback = readback
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150), execute: readback)
-    }
-
-    private func finishPlacement(_ actual: CGRect, target: CGRect, verb: String, onPlaced: (() -> Void)?) {
+    private func apply(_ target: CGRect, to window: ManagedWindow, from original: CGRect, verb: String) throws -> Bool {
+        let actual = try window.setFrame(target, from: original)
         if Settings.logsGeometry {
             logger.notice("Applied \(String(describing: actual), privacy: .public)")
         }
-        if actual.matchesWindowFrame(target) {
-            settings.record("最後の操作　\(verb)しました。")
-            onPlaced?()
-        } else {
-            settings.record("最後の操作　要求した位置・サイズと、適用後の位置・サイズが異なります。")
-        }
+        let placed = actual.matchesWindowFrame(target)
+        settings.record(placed ? "最後の操作　\(verb)しました。" : "最後の操作　要求した位置・サイズと、適用後の位置・サイズが異なります。")
+        return placed
     }
 
     private func recordError(_ error: Error) {
@@ -157,7 +131,18 @@ final class App: NSObject, NSApplicationDelegate {
         }
         settings.record(message)
         if Settings.logsGeometry {
-            logger.notice("Maximize failed: \(String(describing: error), privacy: .public)")
+            let detail = if case let WindowError.accessibility(name, code) = error {
+                "\(name) AXError \(code.rawValue)"
+            } else {
+                String(describing: error)
+            }
+            logger.notice("Placement failed: \(detail, privacy: .public)")
         }
     }
+}
+
+private struct OpenPicker {
+    let panel: WindowPicker
+    let source: ManagedWindow
+    let side: Side
 }
