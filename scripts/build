@@ -80,7 +80,8 @@ fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
-# Preserve the SDK version recorded by swiftc when SwiftPM defaults it to the deployment target.
+# Without this, SwiftPM records SDK 14.0 and AppKit applies its macOS 14 compatibility behavior.
+# Keep LSMinimumSystemVersion in Info.plist equal to the platform in Package.swift.
 deployment_target=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' Info.plist)
 sdk_version=$(xcrun --sdk macosx --show-sdk-version)
 swift build -c release --product WindowTiling \

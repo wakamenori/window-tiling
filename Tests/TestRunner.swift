@@ -42,7 +42,12 @@ struct TestRunner {
 
         var runner = TestRunner()
         for suite in suites {
+            let before = runner.passed + runner.failed
             suite.run(&runner)
+            if runner.passed + runner.failed == before {
+                print("FAIL \(String(reflecting: suite)) ran no cases")
+                runner.failed += 1
+            }
         }
         print("\(runner.passed) passed, \(runner.failed) failed")
         exit(runner.failed == 0 ? EXIT_SUCCESS : EXIT_FAILURE)
