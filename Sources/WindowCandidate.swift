@@ -8,8 +8,10 @@ struct WindowCandidate {
 
     @MainActor
     static func onScreen(excluding tiled: ManagedWindow) -> [WindowCandidate] {
-        let visible = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
-                                                 kCGNullWindowID) as? [[String: Any]] ?? [])
+        let visible =
+            (CGWindowListCopyWindowInfo(
+                [.optionOnScreenOnly, .excludeDesktopElements],
+                kCGNullWindowID) as? [[String: Any]] ?? [])
             .compactMap(OnScreenWindow.init)
         let byPID = Dictionary(grouping: visible, by: \.pid)
         let apps = NSWorkspace.shared.runningApplications.filter {
@@ -29,7 +31,8 @@ struct WindowCandidate {
                 if matching.count == 1 && overlapping.count == 1 {
                     match = matching.first
                 } else if let title = bounds.title, !title.isEmpty,
-                          overlapping.filter({ $0.title == title }).count == 1 {
+                    overlapping.filter({ $0.title == title }).count == 1
+                {
                     let named = matching.filter { $0.title == title }
                     match = named.count == 1 ? named.first : nil
                 } else {
@@ -61,10 +64,11 @@ private struct OnScreenWindow {
 
     init?(_ info: [String: Any]) {
         guard info[kCGWindowLayer as String] as? Int == 0,
-              let id = info[kCGWindowNumber as String] as? CGWindowID,
-              let pid = info[kCGWindowOwnerPID as String] as? pid_t,
-              let bounds = info[kCGWindowBounds as String] as? NSDictionary,
-              let frame = CGRect(dictionaryRepresentation: bounds) else { return nil }
+            let id = info[kCGWindowNumber as String] as? CGWindowID,
+            let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+            let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+            let frame = CGRect(dictionaryRepresentation: bounds)
+        else { return nil }
         self.id = id
         self.pid = pid
         self.frame = frame

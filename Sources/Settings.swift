@@ -23,7 +23,9 @@ final class Settings: NSObject {
             shortcutGrid.addRow(with: [keys, NSTextField(labelWithString: ""), problem])
         }
         for (index, row) in shortcuts.enumerated() {
-            let cells = (0..<3).map { shortcutGrid.cell(atColumnIndex: $0, rowIndex: index).contentView as? NSTextField }
+            let cells = (0..<3).map {
+                shortcutGrid.cell(atColumnIndex: $0, rowIndex: index).contentView as? NSTextField
+            }
             cells[0]?.stringValue = row.keys
             cells[1]?.stringValue = row.action
             cells[2]?.stringValue = row.problem.map { "⚠ \($0)" } ?? ""
@@ -37,18 +39,20 @@ final class Settings: NSObject {
             let accessibilityLabel = NSTextField(labelWithString: "⚠ アクセシビリティの許可が必要です")
             accessibilityLabel.font = .systemFont(ofSize: 13, weight: .semibold)
             accessibilityLabel.textColor = .systemRed
-            accessibilityRow.setViews([
-                accessibilityLabel,
-                NSButton(title: "設定を開く", target: self, action: #selector(openAccessibility)),
-            ], in: .leading)
+            accessibilityRow.setViews(
+                [
+                    accessibilityLabel,
+                    NSButton(title: "設定を開く", target: self, action: #selector(openAccessibility)),
+                ], in: .leading)
             accessibilityRow.spacing = 8
 
             let screenCaptureLabel = NSTextField(labelWithString: "サムネイルの表示には画面収録の許可が必要です")
             screenCaptureLabel.textColor = .secondaryLabelColor
-            screenCaptureRow.setViews([
-                screenCaptureLabel,
-                NSButton(title: "設定を開く", target: self, action: #selector(openScreenCapture)),
-            ], in: .leading)
+            screenCaptureRow.setViews(
+                [
+                    screenCaptureLabel,
+                    NSButton(title: "設定を開く", target: self, action: #selector(openScreenCapture)),
+                ], in: .leading)
             screenCaptureRow.spacing = 8
 
             shortcutGrid.columnSpacing = 16
@@ -57,14 +61,16 @@ final class Settings: NSObject {
             loginItem.target = self
             loginItem.action = #selector(toggleLoginItem(_:))
 
-            let quit = NSButton(title: "Window Tilingを終了", target: NSApp, action: #selector(NSApplication.terminate(_:)))
+            let quit = NSButton(
+                title: "Window Tilingを終了", target: NSApp, action: #selector(NSApplication.terminate(_:)))
             let stack = NSStackView(views: [accessibilityRow, shortcutGrid, screenCaptureRow, loginItem, quit])
             stack.orientation = .vertical
             stack.alignment = .leading
             stack.spacing = 16
             stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
             stack.setCustomSpacing(20, after: loginItem)
-            let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let window = NSWindow(
+                contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Window Tiling"
             window.isReleasedWhenClosed = false
             window.contentView = stack
@@ -87,7 +93,8 @@ final class Settings: NSObject {
 
     @objc private func openAccessibility() {
         if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary),
-           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        {
             NSWorkspace.shared.open(url)
         }
     }

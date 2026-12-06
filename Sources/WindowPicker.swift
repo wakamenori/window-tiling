@@ -12,13 +12,16 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
 
     override var canBecomeKey: Bool { true }
 
-    init(candidates: [WindowCandidate], area: CGRect, thumbnails: Thumbnails,
-         onFinish: @escaping (WindowCandidate?) -> Void) {
+    init(
+        candidates: [WindowCandidate], area: CGRect, thumbnails: Thumbnails,
+        onFinish: @escaping (WindowCandidate?) -> Void
+    ) {
         self.candidates = candidates
         self.thumbnails = thumbnails
         self.onFinish = onFinish
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                   backing: .buffered, defer: false)
+        super.init(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
@@ -57,8 +60,9 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
         footer.orientation = .vertical
         footer.alignment = .leading
         footer.translatesAutoresizingMaskIntoConstraints = false
-        let hint = NSTextField(labelWithString:
-            "⌃J ⌃K  select    ↩  place    esc  close")
+        let hint = NSTextField(
+            labelWithString:
+                "⌃J ⌃K  select    ↩  place    esc  close")
         hint.textColor = .secondaryLabelColor
         hint.font = .systemFont(ofSize: 11)
         footer.addArrangedSubview(hint)
@@ -83,7 +87,8 @@ final class WindowPicker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, N
         let rows = CGFloat(candidates.count) * (table.rowHeight + table.intercellSpacing.height)
         let width = min(480, area.width - 24)
         let height = min(area.height - 24, rows + 6 + 6 + footer.fittingSize.height + 8)
-        setFrame(CGRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height), display: false)
+        setFrame(
+            CGRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height), display: false)
         table.reloadData()
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         initialFirstResponder = table
@@ -244,7 +249,8 @@ private final class PickerBackground: NSView {
 
 private final class RoundedRowView: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
-        let color: NSColor = isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
+        let color: NSColor =
+            isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
         color.setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
     }
