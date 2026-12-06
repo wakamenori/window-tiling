@@ -13,7 +13,7 @@ case "${1-}" in
         swiftc -wmo -emit-sil -o /dev/null "${app_flags[@]}" Sources/*.swift
         test_dir=$(mktemp -d)
         trap 'rm -rf "$test_dir"' EXIT
-        swiftc -swift-version 6 -warnings-as-errors Sources/Geometry.swift Tests/GeometryTests.swift -o "$test_dir/test"
+        swiftc -swift-version 6 -warnings-as-errors Sources/Geometry.swift Tests/*.swift -o "$test_dir/test"
         "$test_dir/test"
         exit
         ;;
