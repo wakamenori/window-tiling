@@ -15,10 +15,10 @@ A macOS background app with no menu bar or Dock icon. SwiftPM builds the Swift 6
 
 ## Investigating placement problems
 
-Every placement is logged at `notice` level, and failures at `error` level, under subsystem `com.wakamenori.window-tiling`. Read past events instead of asking the user to reproduce them:
+Every placement is logged at `notice` level, and failures at `error` level, under subsystem `com.wakamenori.window-tiling`. Read past events instead of asking the user to reproduce them. Use the full path, because zsh has its own `log` builtin that silently prints nothing:
 
 ```sh
-log show --last 1d --predicate 'subsystem == "com.wakamenori.window-tiling"'
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.wakamenori.window-tiling"'
 ```
 
 Each placement logs the app bundle ID, screen bounds, work area, the frame before the move, the requested frame, the applied frame, and whether they matched.
