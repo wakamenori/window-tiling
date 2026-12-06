@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import WindowTilingCore
 
 enum WindowError: Error {
     case accessibilityRequired

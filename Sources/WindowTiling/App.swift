@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Carbon
 import OSLog
+import WindowTilingCore
 
 @main
 @MainActor

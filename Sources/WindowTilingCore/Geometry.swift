@@ -1,11 +1,11 @@
 import CoreGraphics
 
-enum Side {
+package enum Side {
     case left, right
 
-    var opposite: Side { self == .left ? .right : .left }
+    package var opposite: Side { self == .left ? .right : .left }
 
-    func frame(in area: CGRect) -> CGRect {
+    package func frame(in area: CGRect) -> CGRect {
         let split = (area.width / 2).rounded(.down)
         switch self {
         case .left:
@@ -16,12 +16,12 @@ enum Side {
     }
 }
 
-struct Display: Equatable {
-    let bounds: CGRect
-    let workArea: CGRect
+package struct Display: Equatable {
+    package let bounds: CGRect
+    package let workArea: CGRect
     let desktopTop: CGFloat
 
-    init(bounds: CGRect, workArea: CGRect, desktopTop: CGFloat) {
+    package init(bounds: CGRect, workArea: CGRect, desktopTop: CGFloat) {
         self.desktopTop = desktopTop
         self.bounds = CGRect(
             x: bounds.minX, y: desktopTop - bounds.maxY,
@@ -31,11 +31,11 @@ struct Display: Equatable {
             width: workArea.width, height: workArea.height)
     }
 
-    func appKitFrame(for frame: CGRect) -> CGRect {
+    package func appKitFrame(for frame: CGRect) -> CGRect {
         CGRect(x: frame.minX, y: desktopTop - frame.maxY, width: frame.width, height: frame.height)
     }
 
-    static func containingMostOf(_ window: CGRect, among displays: [Display]) -> Display? {
+    package static func containingMostOf(_ window: CGRect, among displays: [Display]) -> Display? {
         var best: Display?
         var greatestArea: CGFloat = 0
         for display in displays {
@@ -52,7 +52,7 @@ struct Display: Equatable {
 }
 
 extension CGRect {
-    func matchesWindowFrame(_ other: CGRect) -> Bool {
+    package func matchesWindowFrame(_ other: CGRect) -> Bool {
         abs(minX - other.minX) <= 1 && abs(minY - other.minY) <= 1
             && abs(maxX - other.maxX) <= 1 && abs(maxY - other.maxY) <= 1
     }

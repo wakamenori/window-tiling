@@ -48,10 +48,14 @@ log show --last 1d --predicate 'subsystem == "com.wakamenori.window-tiling"'
 
 ## Run tests
 
-Run strict Swift lint, compile the app, and run the geometry tests.
+Run strict Swift lint, build all SwiftPM targets, and run the test executable.
 
 ```sh
 ./scripts/build --test
 ```
+
+The app executable lives in `Sources/WindowTiling/`. Put pure logic in the `WindowTilingCore` library under `Sources/WindowTilingCore/` so tests can run it without AppKit or ApplicationServices.
+
+To add tests, add a case to an existing suite or create a Swift file in `Tests/` with an `NSObject` subclass that conforms to `TestSuite`. Call `runner.run` to name each case and `test.expect` to check its results. The `WindowTilingTests` executable discovers the new suite when it runs.
 
 Format every Swift file with `xcrun swift-format format -i -r .`.

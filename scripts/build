@@ -2,19 +2,15 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-app_flags=(-swift-version 6 -warnings-as-errors -target "$(uname -m)-apple-macos14.0")
 
 case "${1-}" in
     '') ;;
     --test)
         echo 'Linting Swift files'
         xcrun swift-format lint --strict -r .
-        echo 'Compiling the app'
-        swiftc -wmo -emit-sil -o /dev/null "${app_flags[@]}" Sources/*.swift
-        test_dir=$(mktemp -d)
-        trap 'rm -rf "$test_dir"' EXIT
-        swiftc -swift-version 6 -warnings-as-errors Sources/Geometry.swift Tests/GeometryTests.swift -o "$test_dir/test"
-        "$test_dir/test"
+        echo 'Building SwiftPM targets'
+        swift build
+        swift run --skip-build WindowTilingTests
         exit
         ;;
     *)
@@ -84,8 +80,14 @@ fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
-swiftc "${app_flags[@]}" -O \
-    Sources/*.swift -o "$app/Contents/MacOS/WindowTiling"
+# Without this, SwiftPM records SDK 14.0 and AppKit applies its macOS 14 compatibility behavior.
+# Keep LSMinimumSystemVersion in Info.plist equal to the platform in Package.swift.
+deployment_target=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' Info.plist)
+sdk_version=$(xcrun --sdk macosx --show-sdk-version)
+swift build -c release --product WindowTiling \
+    -Xlinker -platform_version -Xlinker macos -Xlinker "$deployment_target" -Xlinker "$sdk_version"
+bin_dir=$(swift build -c release --show-bin-path)
+cp "$bin_dir/WindowTiling" "$app/Contents/MacOS/WindowTiling"
 codesign --force --timestamp=none --sign "$identity" "$app"
 codesign --verify --strict "$app"
 
