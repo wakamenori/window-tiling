@@ -1,4 +1,5 @@
 import Carbon
+import WindowTilingCore
 
 enum Placement: UInt32, CaseIterable {
     case maximize = 1

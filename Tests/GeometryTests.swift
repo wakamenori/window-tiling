@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import WindowTilingCore
 
 final class GeometryTests: NSObject, TestSuite {
     static func run(_ runner: inout TestRunner) {

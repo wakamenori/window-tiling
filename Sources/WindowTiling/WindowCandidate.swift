@@ -1,4 +1,5 @@
 import AppKit
+import WindowTilingCore
 
 struct WindowCandidate {
     let window: ManagedWindow
