@@ -43,7 +43,7 @@ The settings window lists every shortcut. If another app already uses one of the
 Window Tiling logs every placement to the macOS system log, so you can look back at a problem without reproducing it. Each entry shows the app, the display, and the window frame before the move, the frame it requested, and the frame macOS applied. macOS deletes old entries on its own, usually after a few days to a few weeks.
 
 ```sh
-log show --last 1d --predicate 'subsystem == "com.wakamenori.window-tiling"'
+/usr/bin/log show --last 1d --predicate 'subsystem == "com.wakamenori.window-tiling"'
 ```
 
 ## Run tests
