@@ -1,0 +1,100 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+app_name='Window Tiling'
+bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Info.plist)
+certificate='Window Tiling Local Code Signing'
+destination="$HOME/Applications/$app_name.app"
+
+case "${1-}" in
+    '') ;;
+    --test)
+        test_dir=$(mktemp -d)
+        trap 'rm -rf "$test_dir"' EXIT
+        swiftc -swift-version 6 -warnings-as-errors Sources/Geometry.swift Tests/GeometryTests.swift -o "$test_dir/test"
+        "$test_dir/test"
+        exit
+        ;;
+    *)
+        echo 'Usage: scripts/build [--test]' >&2
+        exit 2
+        ;;
+esac
+
+mkdir -p "$(dirname "$destination")"
+stage=$(mktemp -d "$(dirname "$destination")/.window-tiling.XXXXXX")
+app="$stage/$app_name.app"
+previous="$stage/previous.app"
+cleanup() {
+    if [[ -d "$previous" && ! -e "$destination" ]]; then
+        mv "$previous" "$destination" || return
+    fi
+    rm -rf "$stage"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+find_local_identity() {
+    security find-identity -p codesigning "$keychain" |
+        awk -F'"' -v name="$certificate" '$2 == name && !seen[$2]++ { print $1 }' |
+        awk '{ print $2 }'
+}
+
+identity=${WINDOW_TILING_SIGN_IDENTITY:-}
+if [[ -z "$identity" ]]; then
+    keychain=$(security default-keychain -d user | sed -E 's/^[[:space:]]*"([^"]*)"$/\1/')
+    identity=$(find_local_identity)
+    if [[ -z "$identity" ]]; then
+        if security find-certificate -c "$certificate" "$keychain" >/dev/null 2>&1; then
+            echo 'The local signing certificate exists, but its private key is unavailable.' >&2
+            exit 1
+        fi
+        umask 077
+        /usr/bin/openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 \
+            -subj "/CN=$certificate" \
+            -addext 'basicConstraints=critical,CA:FALSE' \
+            -addext 'keyUsage=critical,digitalSignature' \
+            -addext 'extendedKeyUsage=codeSigning' \
+            -keyout "$stage/key.pem" -out "$stage/cert.pem" 2>"$stage/openssl.log" ||
+            { cat "$stage/openssl.log" >&2; exit 1; }
+        package_password=$(/usr/bin/openssl rand -hex 24)
+        /usr/bin/openssl pkcs12 -export -inkey "$stage/key.pem" -in "$stage/cert.pem" \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+            -out "$stage/identity.p12" -passout fd:3 3<<<"$package_password"
+        security import "$stage/identity.p12" -k "$keychain" -P "$package_password" -x -T /usr/bin/codesign
+        unset package_password
+        rm -f "$stage/key.pem" "$stage/identity.p12"
+        umask 022
+        identity=$(find_local_identity)
+        [[ -n "$identity" ]] || { echo 'The imported code signing identity is unavailable.' >&2; exit 1; }
+    fi
+fi
+if [[ "$identity" == '-' ]]; then
+    echo 'Use a persistent signing identity to preserve Accessibility permission.' >&2
+    exit 1
+fi
+
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Info.plist "$app/Contents/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
+swiftc -swift-version 6 -warnings-as-errors -O -target "$(uname -m)-apple-macos14.0" \
+    Sources/*.swift -o "$app/Contents/MacOS/WindowTiling"
+codesign --force --timestamp=none --sign "$identity" "$app"
+codesign --verify --strict "$app"
+
+if [[ -e "$destination" ]]; then
+    installed_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$destination/Contents/Info.plist")
+    if [[ "$installed_bundle_id" != "$bundle_id" ]]; then
+        echo "A different app already exists at $destination." >&2
+        exit 1
+    fi
+    requirement=$(codesign --display -r- "$destination" 2>&1 | sed -n 's/^designated => //p')
+    if [[ -z "$requirement" ]] || ! codesign --verify -R "=$requirement" "$app"; then
+        echo 'The new build does not match the installed signing requirement.' >&2
+        exit 1
+    fi
+    mv "$destination" "$previous"
+fi
+mv "$app" "$destination"
+echo "$destination"
