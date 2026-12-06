@@ -1,5 +1,3 @@
-#!/usr/bin/env swift
-
 // Generates Resources/AppIcon.icns for Window Tiling.
 // Usage: swift Resources/AppIcon/generate-icon.swift [output.icns] [preview-dir]
 //
